@@ -25,7 +25,7 @@ for (const [file, html] of htmlByName) {
 }
 for (const [file, name] of [['contact.html','leasing-inquiry'], ['espanol.html','leasing-inquiry-es']]) {
     const html = htmlByName.get(file);
-    if (!html.includes(`name="${name}" method="POST"`) || !html.includes('data-netlify="true"') || !html.includes(`name="form-name" value="${name}"`) || !html.includes('netlify-honeypot="bot-field"')) errors.push(`${file}: form detection attributes missing`);
+    if (!html.includes(`name="${name}" method="POST"`) || !html.includes('action="/api/inquiry"') || !html.includes(`name="form-name" value="${name}"`) || !html.includes('name="bot-field"')) errors.push(`${file}: form delivery attributes missing`);
     for (const value of ['building-1', 'building-2', 'either']) if (!html.includes(`option value="${value}"`)) errors.push(`${file}: missing building option ${value}`);
 }
 const sitemap = await readFile(path.join(root, 'sitemap.xml'), 'utf8');
