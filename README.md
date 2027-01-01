@@ -1,6 +1,6 @@
 # Peña Plaza — two-location commercial leasing site
 
-This site distinguishes two separate buildings and uses the approved enhanced photo for the property featured on “Get to Know Peña Plaza.” Its owner-confirmed street address is 1609 North West Gate, Mile 6 North. Its city and ZIP code remain unconfirmed. Building 1’s owner-confirmed address is 1629 Cypress Drive, Weslaco, TX; its ZIP code remains unconfirmed.
+This site covers two separate buildings, both in Weslaco, TX. Building 1 is at 1629 Cypress Drive, and Building 2 is at 1609 North West Gate, Mile 6 North. ZIP codes stay off both until the owner confirms them, so that the two addresses follow the same pattern.
 
 ## Build and preview
 
@@ -13,11 +13,13 @@ python3 -m http.server 8080 --directory dist
 
 Open `http://localhost:8080`. Preview and deploy **dist/**: the build adds property details, shared navigation/footer, and structured data to the source pages. Netlify uses the included `netlify.toml` to run the build and publish `dist`.
 
+The live site is hosted on the owner’s own server, not Netlify. After a change is merged, publish the contents of `dist/` there. The form notes below describe Netlify processing, which the current server does not provide.
+
 ## Pages
 
 - `index.html`: overview of both buildings
 - `location.html`: both locations (existing URL retained)
-- `building-1.html`, `building-2.html`: separate property pages. The second page is publicly titled “Get to Know Peña Plaza”; its existing URL and internal identifier are retained for link and inquiry compatibility.
+- `building-1.html`, `building-2.html`: separate property pages.
 - `available-spaces.html`: inquiries and any verified suite details
 - `leasing.html`: process and practical leasing questions
 - `contact.html`: English Netlify form with building and request selections
@@ -61,7 +63,7 @@ Only insert approved values. When you publish suite listings, also keep the intr
 
 ## Images
 
-- Building 1 uses `images/pena-plaza-building-1.svg`, an edit of the original six-storefront building. Its low roofline, metal awning, stone piers, storefront layout, landscaping, and monument sign are preserved; the edit adds a daytime blue sky, updates Peña Plaza branding, and removes invented tenant signage. Building 2 is a separate property with a different design.
+- Building 1 uses `images/pena-plaza-building-1.webp`, an edit of the original six-storefront building. Its low roofline, metal awning, stone piers, storefront layout, landscaping, and monument sign are preserved; the edit adds a daytime blue sky, updates Peña Plaza branding, and removes invented tenant signage and the old sign number (1715), which did not match the address. Social previews use the same image. Building 2 is a separate property with a different design.
 - Building 2 uses `images/pena-plaza-building-2.webp`, the enhanced exterior photo with proposed signage and landscaping. Its interior gallery uses `images/pena-plaza-building-2-interior-concept-1.webp` and `images/pena-plaza-building-2-interior-concept-2.webp`, labeled as concept renderings with proposed finishes. Gallery entries and bilingual captions are stored in `interiorGallery` in `data/site.json`.
 - Property-image captions and alt text are defined beside each building in `data/site.json`. Keep them accurate when current property photography becomes available.
 
@@ -81,7 +83,7 @@ Deployed HTML includes all navigation and property content without JavaScript. T
 
 ## What remains for the owner
 
-1. Confirm the ZIP code for each building, and the city for the featured property.
+1. Confirm the ZIP code for each building.
 2. Supply any approved leasing phone, email, and response expectation.
 3. Supply real suite availability, sizes, rates, terms, and amenities.
 4. Verify live form delivery and notifications after deployment.
