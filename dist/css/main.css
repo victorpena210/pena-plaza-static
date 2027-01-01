@@ -108,7 +108,7 @@ h3 {
     content: "";
     position: absolute;
     inset: 0;
-    background: url("../images/pena-plaza-hero.webp") center 50% / cover no-repeat;
+    background: url("../images/pena-plaza-building-1.webp") center 50% / cover no-repeat;
 }
 .hero::after {
     content: "";
