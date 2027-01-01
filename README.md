@@ -1,6 +1,6 @@
 # Peña Plaza — two-location commercial leasing site
 
-This site distinguishes two separate buildings and uses the approved enhanced photo for the property featured on “Get to Know Peña Plaza.” Its owner-confirmed street address is 1609 North West Gate, Mile 6 North. Its city and ZIP code, and Building 1’s address, remain unconfirmed.
+This site distinguishes two separate buildings and uses the approved enhanced photo for the property featured on “Get to Know Peña Plaza.” Its owner-confirmed street address is 1609 North West Gate, Mile 6 North. Its city and ZIP code remain unconfirmed. Building 1’s owner-confirmed address is 1629 Cypress Drive, Weslaco, TX; its ZIP code remains unconfirmed.
 
 ## Build and preview
 
@@ -81,7 +81,7 @@ Deployed HTML includes all navigation and property content without JavaScript. T
 
 ## What remains for the owner
 
-1. Confirm the address associated with each building.
+1. Confirm the ZIP code for each building, and the city for the featured property.
 2. Supply any approved leasing phone, email, and response expectation.
 3. Supply real suite availability, sizes, rates, terms, and amenities.
 4. Verify live form delivery and notifications after deployment.
