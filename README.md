@@ -13,7 +13,7 @@ python3 -m http.server 8080 --directory dist
 
 Open `http://localhost:8080`. Preview and deploy **dist/**: the build adds property details, shared navigation/footer, and structured data to the source pages. Netlify uses the included `netlify.toml` to run the build and publish `dist`.
 
-The live site is hosted on the owner’s own server, not Netlify. After a change is merged, publish the contents of `dist/` there. The form notes below describe Netlify processing, which the current server does not provide.
+The live site is hosted on the owner’s own server, not Netlify. A job on that server rebuilds and publishes the site shortly after a change is merged to `main`.
 
 ## Pages
 
@@ -22,10 +22,10 @@ The live site is hosted on the owner’s own server, not Netlify. After a change
 - `building-1.html`, `building-2.html`: separate property pages.
 - `available-spaces.html`: inquiries and any verified suite details
 - `leasing.html`: process and practical leasing questions
-- `contact.html`: English Netlify form with building and request selections
-- `espanol.html`: Spanish overview and separate Spanish Netlify form
+- `contact.html`: English inquiry form with building and request selections
+- `espanol.html`: Spanish overview and separate Spanish inquiry form
 - `about.html`, `privacy-policy.html`, `website-disclaimer.html`
-- `thank-you.html`, `gracias.html`, `404.html`: excluded from the sitemap and marked noindex
+- `thank-you.html`, `gracias.html`, `inquiry-error.html`, `404.html`: excluded from the sitemap and marked noindex
 
 ## Add the confirmed addresses
 
@@ -69,9 +69,13 @@ Only insert approved values. When you publish suite listings, also keep the intr
 
 ## Form delivery after deployment
 
-The forms use native HTML POST submission and browser validation; JavaScript only preselects supported building/request values. Netlify honeypots are hidden from keyboard and assistive technology navigation. English and Spanish form names are `leasing-inquiry` and `leasing-inquiry-es`.
+The forms use native HTML POST submission and browser validation; JavaScript only preselects supported building/request values. Both post to `/api/inquiry`. English and Spanish form names are `leasing-inquiry` and `leasing-inquiry-es`.
 
-After deploying, verify form detection is enabled in the Netlify site settings, confirm both forms appear, and configure the desired email notifications. Submit one English inquiry and one Spanish inquiry on the live site. Verify the form records, notification receipt, building selection, and thank-you redirect. Local checks can verify markup and submitted fields, but cannot prove live Netlify processing or email delivery.
+nginx passes that path to the `penaplaza-forms` container (`server/forms/`), using the location block in `server/nginx-inquiry.conf`. The handler checks the fields, drops honeypot spam, limits repeats, saves the inquiry, and then emails it through Resend with the visitor as the reply-to address. Visitors see the thank-you page only once the inquiry is saved, and `inquiry-error.html` otherwise. Unsent inquiries stay in `pending/` and are retried every minute; delivered ones move to `sent/`.
+
+Settings: `MAIL_TO`, `MAIL_FROM` (on a domain verified in Resend), a volume at `/data`, and the API key in the file `/secrets/resend_api_key`. The key is read on each attempt, so changing it needs no restart. Never commit it.
+
+Merging to main republishes the pages but not the handler or the nginx configuration. After changing anything in `server/`, update those on the server first. Run `node --test server/forms/server.test.mjs` to test the handler.
 
 Do not add an analytics identifier until the real account ID is supplied. No analytics or advertising scripts are included.
 
