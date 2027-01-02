@@ -1,5 +1,6 @@
 // Receives Peña Plaza leasing inquiries, saves each one to disk, then emails it through Resend.
-// An inquiry is acknowledged once it is saved. Unsent ones are retried, so an email outage loses nothing.
+// It also sends each one to PlazaPortal, when that is configured, so the owners see it there.
+// An inquiry is acknowledged once it is saved. Unsent ones are retried, so an outage loses nothing.
 import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises';
@@ -10,6 +11,9 @@ const PORT = Number(env.PORT || 8080);
 const DATA = env.DATA_DIR || '/data';
 const KEY_FILE = env.RESEND_KEY_FILE || '/secrets/resend_api_key';
 const API = env.RESEND_API_URL || 'https://api.resend.com/emails';
+// Blank turns PlazaPortal delivery off. The token must match INQUIRY_TOKEN there.
+const PORTAL_URL = env.PORTAL_URL || '';
+const PORTAL_TOKEN_FILE = env.PORTAL_TOKEN_FILE || '/secrets/portal_token';
 const MAIL_FROM = env.MAIL_FROM;
 const MAIL_TO = env.MAIL_TO;
 const ORIGINS = new Set((env.ALLOWED_ORIGINS || 'https://penaplaza.com,https://www.penaplaza.com').split(','));
@@ -36,6 +40,8 @@ const CHOICES = {
 };
 const PENDING = path.join(DATA, 'pending');
 const SENT = path.join(DATA, 'sent');
+// Holds one empty file per inquiry PlazaPortal has accepted.
+const IN_PORTAL = path.join(DATA, 'in-portal');
 const log = message => console.log(`${new Date().toISOString()} ${message}`);
 
 const hits = new Map();
@@ -73,9 +79,9 @@ async function save(record) {
     await rename(temporary, path.join(PENDING, file));
 }
 
+const shown = (key, value) => CHOICES[key]?.[value] || value;
 function email(record) {
     const v = record.values;
-    const shown = (key, value) => CHOICES[key]?.[value] || value;
     const lines = FIELDS.filter(([key]) => key !== 'message' && v[key]).map(([key, label]) => `${label}: ${shown(key, v[key])}`);
     const received = new Date(record.receivedAt).toLocaleString('en-US', { timeZone: 'America/Chicago', dateStyle: 'medium', timeStyle: 'short' });
     return {
@@ -85,6 +91,51 @@ function email(record) {
         subject: `Peña Plaza inquiry: ${v.name} (${shown('building', v.building)})`,
         text: `New leasing inquiry from penaplaza.com\n\n${lines.join('\n')}\n\nMessage:\n${v.message || '(none)'}\n\nReceived ${received} Central, ${record.form === 'leasing-inquiry-es' ? 'Spanish' : 'English'} form.\nReply to this email to answer ${v.name} directly.\n`
     };
+}
+
+function portalInquiry({ id, receivedAt, values: v }) {
+    return {
+        id, receivedAt, name: v.name, email: v.email, phone: v.phone, business: v.business,
+        building: shown('building', v.building), request: shown('request', v.request), businessType: v['business-type'],
+        spaceNeeded: v.size, timing: v.timing, language: v.language, message: v.message
+    };
+}
+
+// Email and PlazaPortal are delivered separately, so one being down does not hold up the other.
+let sharing = false;
+let shareAgain = false;
+async function share() {
+    if (!PORTAL_URL) return;
+    if (sharing) { shareAgain = true; return; }
+    sharing = true;
+    try {
+        do {
+            shareAgain = false;
+            const accepted = new Set(await readdir(IN_PORTAL));
+            // Pending is listed first: an inquiry emailed in between then shows up in both, not in neither.
+            const waiting = new Map();
+            for (const folder of [PENDING, SENT]) for (const file of await readdir(folder)) if (file.endsWith('.json') && !accepted.has(file)) waiting.set(file, folder);
+            if (!waiting.size) continue;
+            const token = (await readFile(PORTAL_TOKEN_FILE, 'utf8').catch(() => '')).trim();
+            if (!token) { log(`no PlazaPortal token: ${waiting.size} not shared`); return; }
+            for (const [file, folder] of [...waiting].sort()) {
+                try {
+                    const text = await readFile(path.join(folder, file), 'utf8').catch(() => readFile(path.join(SENT, file), 'utf8'));
+                    const record = JSON.parse(text);
+                    const response = await fetch(PORTAL_URL, {
+                        method: 'POST',
+                        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+                        body: JSON.stringify(portalInquiry(record)),
+                        redirect: 'error',
+                        signal: AbortSignal.timeout(15_000)
+                    });
+                    if (!response.ok) { log(`PlazaPortal refused ${record.id}: HTTP ${response.status}; will retry`); continue; }
+                    await writeFile(path.join(IN_PORTAL, file), '', { mode: 0o600 });
+                    log(`shared ${record.id} with PlazaPortal`);
+                } catch (error) { log(`PlazaPortal failed for ${file}: ${error.name}; will retry`); }
+            }
+        } while (shareAgain);
+    } catch (error) { log(`PlazaPortal check failed: ${error.message}`); } finally { sharing = false; }
 }
 
 let delivering = false;
@@ -156,6 +207,7 @@ const server = createServer(async (request, response) => {
         log(`saved ${record.id}`);
         reply(303, { Location: THANKS[form] });
         deliver();
+        share();
     } catch (error) {
         log(`error: ${error.message}`);
         if (!response.headersSent) reply(303, { Location: FAILED });
@@ -164,12 +216,15 @@ const server = createServer(async (request, response) => {
 
 await mkdir(PENDING, { recursive: true, mode: 0o700 });
 await mkdir(SENT, { recursive: true, mode: 0o700 });
+await mkdir(IN_PORTAL, { recursive: true, mode: 0o700 });
 server.requestTimeout = 20_000;
 server.listen(PORT, () => log(`listening on ${PORT}`));
 setInterval(() => {
     const now = Date.now();
     for (const [key, times] of hits) if (times.every(time => now - time >= WINDOW_MS)) hits.delete(key);
     deliver();
+    share();
 }, RETRY_MS);
 deliver();
+share();
 for (const signal of ['SIGTERM', 'SIGINT']) process.on(signal, () => server.close(() => process.exit(0)));
