@@ -28,7 +28,7 @@
     .main-navigation { display: grid; gap: 0; }
     .main-navigation a { padding: 13px 0; border-bottom: 1px solid rgba(23, 61, 52, .12); }
     .main-navigation a::after { display: none; }
-    .leasing-button { margin-top: 8px; }
+    .login-link, .leasing-button, .login-link + .leasing-button { margin: 8px 0 0; }
 
     .hero, .hero-layout { min-height: auto; }
     .hero::before {

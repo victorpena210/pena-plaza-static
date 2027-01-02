@@ -75,6 +75,10 @@ nginx passes that path to the `penaplaza-forms` container (`server/forms/`), usi
 
 Settings: `MAIL_TO`, `MAIL_FROM` (on a domain verified in Resend), a volume at `/data`, and the API key in the file `/secrets/resend_api_key`. The key is read on each attempt, so changing it needs no restart. Never commit it.
 
+The handler also sends each saved inquiry to PlazaPortal, where the owners see it, if `PORTAL_URL` is set (for example `http://plazaportal:8080/api/inquiries`). `/secrets/portal_token` must match `INQUIRY_TOKEN` in PlazaPortal. Email and PlazaPortal are delivered separately and both are retried. An empty file in `in-portal/` marks each inquiry PlazaPortal has accepted, and earlier inquiries without one are sent too.
+
+The “Log in” button in the header opens `portalLoginUrl` from `data/site.json`.
+
 Merging to main republishes the pages but not the handler or the nginx configuration. After changing anything in `server/`, update those on the server first. Run `node --test server/forms/server.test.mjs` to test the handler.
 
 Do not add an analytics identifier until the real account ID is supplied. No analytics or advertising scripts are included.

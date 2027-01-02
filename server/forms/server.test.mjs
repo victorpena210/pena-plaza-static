@@ -23,9 +23,18 @@ test('inquiry handler', async t => {
         res.writeHead(status).end('{}');
     }).listen(0, '127.0.0.1');
     await once(api, 'listening');
-    const child = spawn(process.execPath, [new URL('./server.mjs', import.meta.url).pathname], { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, PORT, DATA_DIR: dir, RESEND_KEY_FILE: path.join(dir, 'key'), RESEND_API_URL: `http://127.0.0.1:${api.address().port}`, MAIL_FROM: 'Site <site@example.com>', MAIL_TO: 'owner@example.com', RETRY_MS: 200, PER_VISITOR: 2, PER_SITE: 6 } });
+    const shared = [];
+    let portalStatus = 503;
+    const portal = createServer(async (req, res) => {
+        let body = ''; for await (const c of req) body += c;
+        shared.push({ headers: req.headers, url: req.url, body: JSON.parse(body) });
+        res.writeHead(portalStatus).end('stored');
+    }).listen(0, '127.0.0.1');
+    await once(portal, 'listening');
+    await writeFile(path.join(dir, 'portal-token'), 'secret-token\n');
+    const child = spawn(process.execPath, [new URL('./server.mjs', import.meta.url).pathname], { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, PORT, DATA_DIR: dir, RESEND_KEY_FILE: path.join(dir, 'key'), RESEND_API_URL: `http://127.0.0.1:${api.address().port}`, PORTAL_URL: `http://127.0.0.1:${portal.address().port}/api/inquiries`, PORTAL_TOKEN_FILE: path.join(dir, 'portal-token'), MAIL_FROM: 'Site <site@example.com>', MAIL_TO: 'owner@example.com', RETRY_MS: 200, PER_VISITOR: 2, PER_SITE: 6 } });
     await once(child.stdout, 'data');
-    t.after(async () => { child.kill(); api.close(); await rm(dir, { recursive: true }); });
+    t.after(async () => { child.kill(); api.close(); portal.close(); await rm(dir, { recursive: true }); });
     const count = async name => (await readdir(path.join(dir, name))).length;
     const goes = async (response, location) => { const r = await response; assert.equal(r.status, 303); assert.equal(r.headers.get('location'), location); };
 
@@ -53,10 +62,26 @@ test('inquiry handler', async t => {
         assert.match(body.text, /Línea uno\nLine two/);
         assert.ok(!/[\r\n]/.test(mails[1].body.subject));
     });
+    await t.test('emails while PlazaPortal is down, then shares each inquiry once', async () => {
+        assert.equal(await count('in-portal'), 0);
+        portalStatus = 201;
+        await until(async () => await count('in-portal') === 2);
+        const before = shared.length;
+        await new Promise(r => setTimeout(r, 600));
+        assert.equal(shared.length, before);
+        const first = shared.findLast(({ body }) => body.name === 'Test Person');
+        assert.equal(first.headers.authorization, 'Bearer secret-token');
+        assert.equal(first.url, '/api/inquiries');
+        assert.equal(first.body.building, 'Building 1');
+        assert.equal(first.body.request, 'Request a tour');
+        assert.equal(first.body.message, 'Línea uno\nLine two');
+        assert.match(first.body.id, /^[0-9a-f-]{36}$/);
+    });
     await t.test('keeps and retries when the email service fails', async () => {
         status = 500;
         await goes(post(good), '/thank-you.html');
         await until(() => mails.length >= 4);
+        await until(async () => await count('in-portal') === 3);
         assert.equal(await count('pending'), 1);
         status = 200;
         await until(async () => await count('sent') === 3);
